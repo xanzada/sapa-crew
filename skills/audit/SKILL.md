@@ -19,7 +19,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/reference/orchestration.md` first. Changes no produc
 
    More hunters on a small project mostly find the same things again (see `benchmarks/README.md`). Spend the effort on a second round instead.
    If people wrote the specification, add `sapa:spec-critic` on it. Its comments go into the report as questions to the owner, not as defects.
-3. **Join.** `sapa merge --run <run>`. Then group claims that have one root cause with `sapa dedupe --run <run> --map "F-005:F-004,F-006 …"`, keeping the clearest claim first. When unsure, do not group: the reproducer decides.
+3. **Join.** `sapa merge --run <run> --expect <names of all hunters>`. If one crashed or forgot its file, start it once more. If it was stopped by a safety filter, or fails again, the audit is INCOMPLETE and the report says which part nobody checked. Then group claims that have one root cause with `sapa dedupe --run <run> --map "F-005:F-004,F-006 …"`, keeping the clearest claim first. When unsure, do not group: the reproducer decides.
 4. **Prove.** `sapa claims --run <run>` writes blind batches. Start one `sapa:reproducer` per batch in parallel, with its batch file, a unique name and `<run>/results/<name>.json` for its decisions. Then `sapa apply --run <run>`.
 5. **Gate.** `sapa gate --app <project> --run <run> --stage found`. A failing proof goes back to its reproducer with the output, once. If it fails again, set the finding to `unproven` with the reason.
 6. **Judge.** Start `sapa:judge` with the project, the run folder and the specification. Apply its decisions and run the gate again. If it says INCOMPLETE, send the hunters it names in a **new** run folder. At most two such rounds.

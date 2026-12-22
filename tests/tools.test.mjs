@@ -101,3 +101,13 @@ test('decisions need a proof or a reason and are made once', () => {
   assert.throws(() => applyDecisions(list(), 'r1', [{ id: 'F-001', status: 'rejected' }]), /without a reason/);
   assert.throws(() => applyDecisions(list(), 'r1', [{ id: 'F-001', status: 'fixed', reason: 'x' }]), /unknown status/);
 });
+
+test('a hunter without a result makes the run incomplete', () => {
+  const run = tree({ 'raw/h1.json': { findings: [] } });
+  assert.equal(sapa('merge', '--run', run).code, 2);
+  const r = sapa('merge', '--run', run, '--expect', 'h1,auditor');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /INCOMPLETE: no result from auditor/);
+  assert.match(renderReport(JSON.parse(fs.readFileSync(path.join(run, 'findings.json'), 'utf8')), []), /\*\*Incomplete\.\*\* No result from: auditor/);
+  assert.equal(sapa('merge', '--run', tree({ 'raw/h1.json': { findings: [] } }), '--expect', 'h1').code, 0);
+});

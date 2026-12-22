@@ -40,8 +40,9 @@ export function mergeFindings(raws) {
   });
 }
 
-export function merge({ run }) {
-  if (!run) throw new Error('needs --run');
+// A hunter that was stopped, crashed or forgot its file must not look like a hunter that found nothing.
+export function merge({ run, expect }) {
+  if (!run || typeof expect !== 'string') throw new Error('needs --run and --expect <names of all hunters you started>');
   const rawDir = path.join(path.resolve(run), 'raw');
   const raws = fs.readdirSync(rawDir).filter((f) => f.endsWith('.json')).sort()
     .map((f) => ({ name: f.replace(/\.json$/, ''), data: JSON.parse(fs.readFileSync(path.join(rawDir, f), 'utf8')) }));
@@ -49,9 +50,11 @@ export function merge({ run }) {
   if (fs.existsSync(target)) throw new Error('findings.json already exists; use a new run instead of overwriting decisions');
   const findings = mergeFindings(raws);
   const not_covered = raws.flatMap(({ name, data }) => (data.not_covered ?? []).map((x) => `${name}: ${x}`));
-  fs.writeFileSync(target, JSON.stringify({ findings, not_covered }, null, 2));
+  const missing = expect.split(',').map((n) => n.trim()).filter((n) => n && !raws.some((r) => r.name === n));
+  fs.writeFileSync(target, JSON.stringify({ findings, not_covered, missing }, null, 2));
   console.log(`${findings.length} candidates from ${raws.length} hunters -> ${target}`);
   for (const f of findings) console.log(`${f.id} [${f.severity}/${f.kind}] ${f.file}:${f.line} ${f.title}${f.maybe_duplicate_of ? ` (maybe same as ${f.maybe_duplicate_of})` : ''}`);
+  if (missing.length) { console.log(`INCOMPLETE: no result from ${missing.join(', ')}`); return 1; }
 }
 
 const load = (run) => JSON.parse(fs.readFileSync(path.join(path.resolve(run), 'findings.json'), 'utf8'));
@@ -134,10 +137,11 @@ export function apply({ run }) {
   for (const s of [...DECISIONS, 'candidate']) if (count(s).length) console.log(`${s}: ${count(s).length}  ${s === 'duplicate' ? '' : count(s).map((f) => f.id).join(' ')}`);
 }
 
-export function renderReport({ findings, not_covered = [] }, gates) {
+export function renderReport({ findings, not_covered = [], missing = [] }, gates) {
   const by = (s) => findings.filter((f) => s.includes(f.status)).sort((a, b) => RANK[a.severity] - RANK[b.severity]);
   const proven = by(['confirmed', 'fixed']);
   const lines = ['# Audit report', ''];
+  if (missing.length) lines.push(`**Incomplete.** No result from: ${missing.join(', ')}. Their part was not checked, which says nothing about whether it is clean.`, '');
   const count = (s) => proven.filter((f) => f.severity === s).length;
   lines.push(`Proven defects: **${proven.length}** (critical ${count('critical')}, high ${count('high')}, medium ${count('medium')}, low ${count('low')}). Fixed and verified: **${by(['fixed']).length}**.`, '');
   for (const g of gates) lines.push(`Evidence gate (${g.stage}): **${g.pass ? 'passed' : 'FAILED'}**, ${g.results.filter((r) => r.pass).length} of ${g.checked} proofs hold.`, '');

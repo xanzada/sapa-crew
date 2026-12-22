@@ -120,3 +120,20 @@ test('a verdict is never repeated until it fits', () => {
   assert.equal(r.code, 1);
   assert.match(r.out, /CLEAN.*expected DEFECT/);
 });
+
+test('proofs that measure time never overlap with other proofs', () => {
+  const log = path.join(tree({}), 'log');
+  const proof = `import fs from 'node:fs'; const me = import.meta.url.match(/F-\\d+/)[0]; const say = (w) => fs.appendFileSync(${JSON.stringify(log)}, w + ' ' + me + '\\n');
+say('start'); await new Promise((r) => setTimeout(r, 300)); say('end'); process.exit(10);`;
+  const ids = ['F-001', 'F-002', 'F-003', 'F-004'];
+  const files = { 'app/add.mjs': BAD, 'run/findings.json': { findings: ids.map((id, i) => finding({ id, repro: `repro/${id}.mjs`, kind: i < 2 ? 'performance' : 'functional' })) } };
+  for (const id of ids) files[`run/repro/${id}.mjs`] = proof;
+  const r = gate(tree(files), 'found');
+  assert.equal(r.code, 0, r.out);
+  assert.ok(r.out.indexOf('F-001') < r.out.indexOf('F-004'));
+  let running = 0;
+  for (const line of fs.readFileSync(log, 'utf8').trim().split('\n')) {
+    if (line.startsWith('start')) { running++; if (/F-00[12]/.test(line)) assert.equal(running, 1, line); }
+    else running--;
+  }
+});

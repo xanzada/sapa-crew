@@ -9,7 +9,8 @@ const HELP = `sapa <command> [options]
 
   init      --app <dir>                         create .sapa/runs/<id>/ and print its path
   snapshot  --app <dir> --run <dir>             keep a copy of the code before fixing (baseline)
-  merge     --run <dir>                         join raw/*.json into findings.json, flag likely duplicates
+  merge     --run <dir> --expect <name,...>     join raw/*.json into findings.json, flag likely duplicates;
+                                                exit 1 if one of the hunters you started left no result
   dedupe    --run <dir> --map "F-001:F-002,F-003 F-008:F-009"
                                                 mark findings with one root cause as duplicates
   claims    --run <dir> [--size 8]              write blind batches for the reproducers

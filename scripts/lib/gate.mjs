@@ -71,13 +71,13 @@ async function proveOnce(finding, runDir, app, timeoutMs) {
 }
 
 export async function runGate({ app, run: runDir, stage, timeoutMs = 45_000, jobs = 4 }) {
-  const findings = JSON.parse(fs.readFileSync(path.join(runDir, 'findings.json'), 'utf8')).findings;
+  const { findings, missing = [] } = JSON.parse(fs.readFileSync(path.join(runDir, 'findings.json'), 'utf8'));
   const wanted = stage === 'fixed' ? 'fixed' : 'confirmed';
   const selected = findings.filter((f) => f.status === wanted);
   const baseline = path.join(runDir, 'baseline');
   if (stage === 'fixed' && !fs.existsSync(baseline)) throw new Error('no baseline: run "sapa snapshot" before fixing');
 
-  const results = await pool(selected, jobs, async (f) => {
+  const check = async (f) => {
     const problems = lint(f, runDir, stage);
     const runs = [];
     if (!problems.length) {
@@ -93,12 +93,18 @@ export async function runGate({ app, run: runDir, stage, timeoutMs = 45_000, job
       }
     }
     return { id: f.id, title: f.title, severity: f.severity, pass: problems.length === 0, problems, runs };
-  });
+  };
+  // Proofs that measure time run alone, after the rest: otherwise they measure each other.
+  const timed = (f) => f.kind === 'performance';
+  const results = [
+    ...await pool(selected.filter((f) => !timed(f)), jobs, check),
+    ...await pool(selected.filter(timed), 1, check),
+  ].sort((a, b) => a.id.localeCompare(b.id));
 
   const open = findings.filter((f) => f.status === 'candidate').map((f) => f.id);
   const unfixed = stage === 'fixed' ? findings.filter((f) => f.status === 'confirmed').map((f) => f.id) : [];
   const pass = results.every((r) => r.pass) && open.length === 0;
-  return { stage, pass, checked: results.length, undecided: open, unfixed, results };
+  return { stage, pass, checked: results.length, undecided: open, unfixed, missing, results };
 }
 
 export async function gate(args) {
@@ -113,6 +119,7 @@ export async function gate(args) {
   const crashes = out.results.flatMap((r) => r.runs).reduce((n, r) => n + r.crashes, 0);
   if (crashes) console.log(`Note: the runtime crashed ${crashes} time(s) without a verdict; those runs were repeated`);
   if (out.undecided.length) console.log(`Undecided candidates: ${out.undecided.join(', ')}`);
+  if (out.missing.length) console.log(`INCOMPLETE: no result from ${out.missing.join(', ')}; the gate says nothing about their part`);
   if (out.unfixed.length) console.log(`Confirmed but not fixed: ${out.unfixed.join(', ')}`);
   console.log(`${out.pass ? 'GATE PASSED' : 'GATE FAILED'}: ${out.results.filter((r) => r.pass).length}/${out.checked} proofs hold`);
   return out.pass ? 0 : 1;
