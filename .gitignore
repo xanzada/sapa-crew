@@ -1,0 +1,4 @@
+node_modules/
+.sapa/
+__pycache__/
+*.log

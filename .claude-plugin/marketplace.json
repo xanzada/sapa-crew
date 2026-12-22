@@ -1,0 +1,15 @@
+{
+  "name": "sapa-crew",
+  "description": "Sapa Crew: QA, system analysis and security agents that prove what they claim.",
+  "owner": {
+    "name": "xanzada"
+  },
+  "plugins": [
+    {
+      "name": "sapa",
+      "source": "./",
+      "description": "QA, system analysis and security crew with an evidence gate",
+      "category": "development"
+    }
+  ]
+}
