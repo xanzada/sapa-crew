@@ -5,7 +5,7 @@ import path from 'node:path';
 import { tree, sapa } from './helpers.mjs';
 import { compare } from '../scripts/lib/trace.mjs';
 import { mutants, apply } from '../scripts/lib/mutate.mjs';
-import { mergeFindings, renderReport, markDuplicates, applyDecisions } from '../scripts/lib/run.mjs';
+import { mergeFindings, renderReport, markDuplicates, applyDecisions, applyVerification } from '../scripts/lib/run.mjs';
 
 test('init makes a run folder that git ignores', () => {
   const root = tree({ 'a.js': '' });
@@ -129,4 +129,14 @@ test('a later round keeps earlier numbers and decisions', () => {
   assert.equal(sapa('merge', '--run', run, '--expect', 'h2').code, 2);
   assert.equal(sapa('merge', '--run', run, '--expect', 'h2', '--append').code, 0);
   assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).findings.map((f) => [f.id, f.title, f.status]), [['F-001', 'one', 'confirmed'], ['F-002', 'two', 'candidate']]);
+});
+
+test('a fix counts only after somebody else verified it', () => {
+  const findings = list().map((f) => ({ ...f, status: 'confirmed' }));
+  const run = tree({ 'findings.json': { findings }, 'verify/v1.json': { results: [{ id: 'F-001', holds: true, reason: 'ok' }, { id: 'F-002', holds: false, reason: 'way around' }] } });
+  assert.equal(sapa('fixed', '--run', run, '--by', 'dev', '--ids', 'F-001,F-002').code, 0);
+  assert.equal(sapa('fixed', '--run', run, '--by', 'dev', '--ids', 'F-001').code, 2);
+  const r = sapa('verified', '--run', run);
+  assert.match(r.out, /holds: F-001\n.*yet: -\nreopened: F-002/s);
+  assert.throws(() => applyVerification([{ id: 'F-001', status: 'fixed', fixed_by: 'dev' }], 'dev', [{ id: 'F-001', holds: true, reason: 'x' }]), /cannot be verified by the one who fixed it/);
 });

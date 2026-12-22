@@ -53,6 +53,15 @@ Decisions go to `<run>/results/<your-name>.json`. Every claim you were given get
 ```
 `status` is `confirmed`, `rejected`, `unproven` or `duplicate` (then add `duplicate_of`). Add `title`, `severity`, `file`, `line`, `claim`, `expected` or `basis` only when you correct them.
 
+Someone who verifies fixes writes `<run>/verify/<your-name>.json` instead:
+```json
+{ "results": [
+  { "id": "F-001", "holds": true, "reason": "old proof CLEAN; also tried another route, another type and 20 at once" },
+  { "id": "F-002", "holds": false, "reason": "still open through PATCH /me with the field in another case" }
+] }
+```
+A new defect that you meet on the way goes into `<run>/raw/<your-name>.json` as a finding.
+
 ## Severity
 | | Meaning |
 |---|---|

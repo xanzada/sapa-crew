@@ -12,7 +12,7 @@ export function init({ app }) {
   let id = stamp;
   for (let n = 2; fs.existsSync(path.join(base, 'runs', id)); n++) id = `${stamp}-${n}`;
   const dir = path.join(base, 'runs', id);
-  for (const d of ['raw', 'repro', 'results']) fs.mkdirSync(path.join(dir, d), { recursive: true });
+  for (const d of ['raw', 'repro', 'results', 'verify']) fs.mkdirSync(path.join(dir, d), { recursive: true });
   // Findings describe live holes, so the folder keeps itself out of git.
   fs.writeFileSync(path.join(base, '.gitignore'), '*\n');
   console.log(dir);
@@ -140,6 +140,46 @@ export function apply({ run }) {
   save(run, data);
   const count = (s) => data.findings.filter((f) => f.status === s);
   for (const s of [...DECISIONS, 'candidate']) if (count(s).length) console.log(`${s}: ${count(s).length}  ${s === 'duplicate' ? '' : count(s).map((f) => f.id).join(' ')}`);
+}
+
+// A developer says it is fixed. That alone counts for nothing: the gate wants verified_by as well.
+export function fixed({ run, by, ids }) {
+  if (!run || typeof by !== 'string' || typeof ids !== 'string') throw new Error('needs --run, --by <developer> and --ids F-001,F-002');
+  const data = load(run);
+  for (const id of ids.split(',')) {
+    const f = data.findings.find((x) => x.id === id);
+    if (f?.status !== 'confirmed') throw new Error(`${id} is not a confirmed finding`);
+    Object.assign(f, { status: 'fixed', fixed_by: by });
+    delete f.verified_by;
+  }
+  save(run, data);
+}
+
+export function applyVerification(findings, name, results) {
+  for (const r of results) {
+    const f = findings.find((x) => x.id === r.id);
+    if (f?.status !== 'fixed') throw new Error(`${name}: ${r.id} is not marked as fixed`);
+    if (f.fixed_by === name) throw new Error(`${name}: ${r.id} cannot be verified by the one who fixed it`);
+    if (typeof r.holds !== 'boolean' || !r.reason) throw new Error(`${name}: ${r.id} needs "holds" (true or false) and "reason"`);
+    if (r.holds) Object.assign(f, { verified_by: name, verified: r.reason });
+    else Object.assign(f, { status: 'confirmed', reopened: r.reason });
+  }
+  return findings;
+}
+
+export function verified({ run }) {
+  if (!run) throw new Error('needs --run');
+  const dir = path.join(path.resolve(run), 'verify');
+  const data = load(run);
+  // Read once: a file that was taken in moves aside, so a second attempt at a fix gets a fresh answer.
+  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
+    const full = path.join(dir, file);
+    applyVerification(data.findings, file.replace(/\.json$/, ''), JSON.parse(fs.readFileSync(full, 'utf8')).results);
+    fs.renameSync(full, `${full}.done`);
+  }
+  save(run, data);
+  const list = (fn) => data.findings.filter(fn).map((f) => f.id).join(' ') || '-';
+  console.log(`holds: ${list((f) => f.status === 'fixed' && f.verified_by)}\nnot verified yet: ${list((f) => f.status === 'fixed' && !f.verified_by)}\nreopened: ${list((f) => f.reopened && f.status === 'confirmed')}`);
 }
 
 export function renderReport({ findings, not_covered = [], missing = [] }, gates) {
