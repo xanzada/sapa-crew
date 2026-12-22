@@ -123,6 +123,8 @@ export function applyDecisions(findings, name, results) {
     if (!DECISIONS.includes(r.status)) throw new Error(`${name}: ${r.id} has unknown status "${r.status}"`);
     if (r.status === 'confirmed' && !r.repro) throw new Error(`${name}: ${r.id} is confirmed without a proof script`);
     if (r.status !== 'confirmed' && !r.reason) throw new Error(`${name}: ${r.id} is ${r.status} without a reason`);
+    // The same file may be read again after a proof was corrected. That must not undo a fix.
+    if (f.status === 'fixed' && f.reproduced_by === name) continue;
     if (f.status !== 'candidate' && f.reproduced_by !== name) throw new Error(`${name}: ${r.id} was already decided`);
     for (const k of CORRECTABLE) if (r[k] !== undefined) f[k] = r[k];
     Object.assign(f, { status: r.status, reproduced_by: name });

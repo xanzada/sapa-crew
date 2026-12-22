@@ -100,6 +100,8 @@ test('reproducers get claims without names or reasoning', () => {
 test('decisions need a proof or a reason and are made once', () => {
   const ok = applyDecisions(list(), 'r1', [{ id: 'F-001', status: 'confirmed', repro: 'repro/F-001.mjs', severity: 'low', found_by: 'forged' }]);
   assert.deepEqual([ok[0].status, ok[0].reproduced_by, ok[0].severity, ok[0].found_by], ['confirmed', 'r1', 'low', 'h0']);
+  ok[0].status = 'fixed';
+  assert.equal(applyDecisions(ok, 'r1', [{ id: 'F-001', status: 'confirmed', repro: 'repro/F-001.mjs' }])[0].status, 'fixed');
   assert.throws(() => applyDecisions(ok, 'r2', [{ id: 'F-001', status: 'rejected', reason: 'x' }]), /already decided/);
   assert.throws(() => applyDecisions(list(), 'r1', [{ id: 'F-001', status: 'confirmed' }]), /without a proof/);
   assert.throws(() => applyDecisions(list(), 'r1', [{ id: 'F-001', status: 'rejected' }]), /without a reason/);
