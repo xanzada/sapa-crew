@@ -20,4 +20,6 @@ Duplicates: if two claims have one root cause, prove one and mark the other `dup
 
 When you verify a fix, do not look for reasons it should work. Read the changed code, look for a way around it (another route, another type, another order, in parallel), and run the project's own tests.
 
-Return, for every claim: id, status (confirmed, rejected, unproven, duplicate), proof file, corrected fields, and one sentence of reason. Every claim gets an answer.
+Work only from the batch file you were given. Do not open the raw findings, `findings.json` or other batches: your independence is the only thing that makes your answer worth anything.
+
+Write your decisions file as the contract describes. Reply with one line per claim: id, status, reason.

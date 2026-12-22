@@ -12,6 +12,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/reference/evidence-contract.md` first and follow it 
 You are given a **lens**. Stay in it, and go deep:
 - **spec**: take the requirements one by one. For each, find the code that implements it, work out by hand what one ordinary and one boundary input should give, and compare. A requirement with no code is a finding. So is a limit off by one.
 - **mechanics**: ignore the spec at first. Follow data through the code: every write, every `await` between a read and a write, every cache, every date, every sum, every catch, every loop. For each ask what happens on repeat, in parallel, on failure and at the edge.
+- **whole**: for a small project. Do **spec** first, then **mechanics**, then **load**, as three separate passes over the code.
 - **load**: what grows without limit, what blocks everyone, what becomes slow with 10 000 rows or a 50 MB request. Measure it; do not guess.
 
 How to work:

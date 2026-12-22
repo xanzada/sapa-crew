@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Sapa Crew command line: the parts of the process that must not depend on an agent's word.
-import { init, snapshot, merge, report } from './lib/run.mjs';
+import { init, snapshot, merge, dedupe, claims, apply, report } from './lib/run.mjs';
 import { gate } from './lib/gate.mjs';
 import { trace } from './lib/trace.mjs';
 import { mutate } from './lib/mutate.mjs';
@@ -10,6 +10,10 @@ const HELP = `sapa <command> [options]
   init      --app <dir>                         create .sapa/runs/<id>/ and print its path
   snapshot  --app <dir> --run <dir>             keep a copy of the code before fixing (baseline)
   merge     --run <dir>                         join raw/*.json into findings.json, flag likely duplicates
+  dedupe    --run <dir> --map "F-001:F-002,F-003 F-008:F-009"
+                                                mark findings with one root cause as duplicates
+  claims    --run <dir> [--size 8]              write blind batches for the reproducers
+  apply     --run <dir>                         take results/*.json from the reproducers into findings.json
   gate      --app <dir> --run <dir> --stage found|fixed
                                                 re-run every proof; exit 0 only if all of them hold
   trace     --spec <file> --tests <path,...>    requirement ids without a test, and tests for unknown ids
@@ -33,7 +37,7 @@ export function parseArgs(argv) {
   return out;
 }
 
-const commands = { init, snapshot, merge, gate, trace, mutate, report };
+const commands = { init, snapshot, merge, dedupe, claims, apply, gate, trace, mutate, report };
 
 const args = parseArgs(process.argv.slice(2));
 const name = args._[0];

@@ -96,3 +96,27 @@ test('linked dependencies work and survive the clean-up', () => {
   assert.equal(r.code, 0, r.out);
   assert.ok(fs.existsSync(path.join(root, 'app/node_modules/dep/index.js')));
 });
+
+// Dies the way a runtime dies, then behaves as given. The counter lives outside the throwaway copy.
+const dyingProof = (counter, deaths) => `import fs from 'node:fs';
+const n = fs.existsSync(${JSON.stringify(counter)}) ? Number(fs.readFileSync(${JSON.stringify(counter)}, 'utf8')) : 0;
+fs.writeFileSync(${JSON.stringify(counter)}, String(n + 1));
+if (n < ${deaths}) { if (process.platform === 'win32') process.exit(0xC0000409); process.kill(process.pid, 'SIGKILL'); await new Promise((r) => setTimeout(r, 5000)); }
+console.log('DEFECT'); process.exit(10);`;
+
+test('a crash of the runtime is repeated and reported, but not for ever', () => {
+  const once = gate(setup({}, { proof: dyingProof(path.join(tree({}), 'n'), 1) }), 'found');
+  assert.equal(once.code, 0, once.out);
+  assert.match(once.out, /runtime crashed 1 time/);
+  const always = gate(setup({}, { proof: dyingProof(path.join(tree({}), 'n'), 99) }), 'found');
+  assert.equal(always.code, 1);
+  assert.match(always.out, /BROKEN/);
+});
+
+test('a verdict is never repeated until it fits', () => {
+  const counter = path.join(tree({}), 'n');
+  const flaky = `import fs from 'node:fs'; const n = fs.existsSync(${JSON.stringify(counter)}); fs.writeFileSync(${JSON.stringify(counter)}, '1'); process.exit(n ? 10 : 0);`;
+  const r = gate(setup({}, { proof: flaky }), 'found');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /CLEAN.*expected DEFECT/);
+});

@@ -41,6 +41,15 @@ Every agent in this team works to these rules. They exist because a reviewer tha
 - Pick a free port, bind to 127.0.0.1, wait for readiness by polling, stop what you started. Finish in under 30 seconds. For a race, repeat inside the script until the result is stable.
 - Only loopback and reserved names (`*.test`, `*.example`, `*.invalid`) may appear. For server-side request forgery, open your own local listener and show that it was called.
 
+Decisions go to `<run>/results/<your-name>.json`. Every claim you were given gets one:
+```json
+{ "results": [
+  { "id": "F-001", "status": "confirmed", "repro": "repro/F-001.mjs", "severity": "high", "reason": "refund returned 1000, paid 900" },
+  { "id": "F-002", "status": "rejected", "reason": "REQ-08 allows this: \"…\"" }
+] }
+```
+`status` is `confirmed`, `rejected`, `unproven` or `duplicate` (then add `duplicate_of`). Add `title`, `severity`, `file`, `line`, `claim`, `expected` or `basis` only when you correct them.
+
 ## Severity
 | | Meaning |
 |---|---|

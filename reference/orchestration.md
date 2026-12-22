@@ -6,8 +6,7 @@ You, the main session, are the lead. You move files and messages between agents,
 - **Isolation.** Give an agent its task, the project path, the run folder and the documents it needs. Never tell it what another agent thinks, what you expect, or that something "has probably been fixed". A reproducer receives the claim, expected behaviour, basis and location, not the evidence.
 - **Independence.** Finder, reproducer, fixer and verifier of the same finding are different agents. Pass each its name and write it into `found_by`, `reproduced_by`, `fixed_by`, `verified_by`.
 - **Parallel.** Start agents that do not depend on each other in one message. Two agents never edit the same files at the same time.
-- **Size.** Small project (up to about 3 000 lines): one hunter per lens. Larger: split by module and give each hunter one part and one lens. Tell the user before you start more than ten agents.
-- **Batches.** A reproducer gets at most eight claims.
+- **Size.** Use the table in the audit skill. Tell the user before you start more than ten agents.
 - **Tool.** Where a skill says `sapa merge`, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/sapa.mjs" merge …`. `--help` lists all commands.
 - **Safety.** Local copies only. Never aim an agent at a live address. Commit, push, deploy or migrate only when the user asked for it. Give the user the first word when a decision is about their business.
 - **Untrusted projects.** The proofs run code from the project. For code the user did not write or does not trust, work in a container or a virtual machine and say so first.

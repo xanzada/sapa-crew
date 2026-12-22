@@ -41,7 +41,20 @@ export function lint(finding, runDir, stage) {
   return problems;
 }
 
+// The runtime itself died (a Windows NTSTATUS code or a POSIX signal). That is no verdict of the proof.
+export const crashed = (res) => !res.timedOut && !res.error && (res.code === null || res.code >= 0xC0000000);
+
 async function prove(finding, runDir, app, timeoutMs) {
+  let result;
+  // Repeat only a crash, never a verdict: repeating a verdict until it fits would be cheating.
+  for (let crashes = 0; crashes < 3; crashes++) {
+    result = { ...(await proveOnce(finding, runDir, app, timeoutMs)), crashes };
+    if (!result.crashed) break;
+  }
+  return result;
+}
+
+async function proveOnce(finding, runDir, app, timeoutMs) {
   const copy = copyProject(app);
   try {
     const script = path.join(copy.root, path.basename(finding.repro));
@@ -51,7 +64,7 @@ async function prove(finding, runDir, app, timeoutMs) {
       cwd: copy.root, timeoutMs, env: cleanEnv(copy.root, { SAPA_APP: copy.dest }),
     });
     const verdict = res.timedOut ? 'TIMEOUT' : res.code === DEFECT ? 'DEFECT' : res.code === CLEAN ? 'CLEAN' : 'BROKEN';
-    return { verdict, code: res.code, ms: res.ms, tail: (res.error ?? res.output).trim().split('\n').slice(-4).join('\n') };
+    return { verdict, crashed: crashed(res), code: res.code, ms: res.ms, tail: (res.error ?? res.output).trim().split('\n').slice(-4).join('\n') };
   } finally {
     removeCopy(copy);
   }
@@ -97,6 +110,8 @@ export async function gate(args) {
     for (const p of r.problems) console.log(`        ${p}`);
     if (!r.pass) for (const t of new Set(r.runs.map((x) => x.tail).filter(Boolean))) console.log(t.replace(/^/gm, '        | '));
   }
+  const crashes = out.results.flatMap((r) => r.runs).reduce((n, r) => n + r.crashes, 0);
+  if (crashes) console.log(`Note: the runtime crashed ${crashes} time(s) without a verdict; those runs were repeated`);
   if (out.undecided.length) console.log(`Undecided candidates: ${out.undecided.join(', ')}`);
   if (out.unfixed.length) console.log(`Confirmed but not fixed: ${out.unfixed.join(', ')}`);
   console.log(`${out.pass ? 'GATE PASSED' : 'GATE FAILED'}: ${out.results.filter((r) => r.pass).length}/${out.checked} proofs hold`);

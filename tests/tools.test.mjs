@@ -5,7 +5,7 @@ import path from 'node:path';
 import { tree, sapa } from './helpers.mjs';
 import { compare } from '../scripts/lib/trace.mjs';
 import { mutants, apply } from '../scripts/lib/mutate.mjs';
-import { mergeFindings, renderReport } from '../scripts/lib/run.mjs';
+import { mergeFindings, renderReport, markDuplicates, applyDecisions } from '../scripts/lib/run.mjs';
 
 test('init makes a run folder that git ignores', () => {
   const root = tree({ 'a.js': '' });
@@ -72,4 +72,32 @@ test('mutate refuses to judge a suite that is already red', () => {
 test('wrong usage is reported as such', () => {
   assert.equal(sapa('nonsense').code, 2);
   assert.equal(sapa('gate').code, 2);
+});
+
+const list = () => ['F-001', 'F-002', 'F-003'].map((id, i) => ({ id, title: id, kind: 'functional', severity: 'high', file: 'a.js', line: i, claim: 'c', expected: 'e', basis: 'b', found_by: `h${i}`, status: 'candidate' }));
+
+test('duplicates keep credit and cannot hide a decided finding', () => {
+  const out = markDuplicates(list(), 'F-001:F-003');
+  assert.deepEqual(out.map((f) => f.status), ['candidate', 'candidate', 'duplicate']);
+  assert.deepEqual(out[0].also_found_by, ['h2']);
+  assert.throws(() => markDuplicates(list(), 'F-001:F-009'), /unknown id/);
+  const decided = list(); decided[1].status = 'confirmed';
+  assert.throws(() => markDuplicates(decided, 'F-001:F-002'), /only undecided/);
+});
+
+test('reproducers get claims without names or reasoning', () => {
+  const run = tree({ 'findings.json': { findings: list() } });
+  assert.equal(sapa('claims', '--run', run, '--size', '2').code, 0);
+  const text = ['batch-1.json', 'batch-2.json'].map((f) => fs.readFileSync(path.join(run, 'claims', f), 'utf8')).join('');
+  assert.doesNotMatch(text, /found_by|"h\d"/);
+  assert.equal(text.match(/"claim":/g).length, 3);
+});
+
+test('decisions need a proof or a reason and are made once', () => {
+  const ok = applyDecisions(list(), 'r1', [{ id: 'F-001', status: 'confirmed', repro: 'repro/F-001.mjs', severity: 'low', found_by: 'forged' }]);
+  assert.deepEqual([ok[0].status, ok[0].reproduced_by, ok[0].severity, ok[0].found_by], ['confirmed', 'r1', 'low', 'h0']);
+  assert.throws(() => applyDecisions(ok, 'r2', [{ id: 'F-001', status: 'rejected', reason: 'x' }]), /already decided/);
+  assert.throws(() => applyDecisions(list(), 'r1', [{ id: 'F-001', status: 'confirmed' }]), /without a proof/);
+  assert.throws(() => applyDecisions(list(), 'r1', [{ id: 'F-001', status: 'rejected' }]), /without a reason/);
+  assert.throws(() => applyDecisions(list(), 'r1', [{ id: 'F-001', status: 'fixed', reason: 'x' }]), /unknown status/);
 });
