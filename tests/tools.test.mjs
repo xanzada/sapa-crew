@@ -82,7 +82,11 @@ test('duplicates keep credit and cannot hide a decided finding', () => {
   assert.deepEqual(out[0].also_found_by, ['h2']);
   assert.throws(() => markDuplicates(list(), 'F-001:F-009'), /unknown id/);
   const decided = list(); decided[1].status = 'confirmed';
-  assert.throws(() => markDuplicates(decided, 'F-001:F-002'), /only undecided/);
+  assert.throws(() => markDuplicates(decided, 'F-001:F-002'), /only an undecided/);
+  const later = list(); later[0].status = 'confirmed';
+  assert.equal(markDuplicates(later, 'F-001:F-002')[1].status, 'duplicate');
+  const refused = list(); refused[0].status = 'rejected';
+  assert.throws(() => markDuplicates(refused, 'F-001:F-002'), /only an undecided/);
 });
 
 test('reproducers get claims without names or reasoning', () => {

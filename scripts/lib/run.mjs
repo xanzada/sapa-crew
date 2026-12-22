@@ -74,7 +74,8 @@ export function markDuplicates(findings, map) {
     for (const id of rest.split(',')) {
       const f = byId.get(id);
       if (!f || f === keep) throw new Error(`unknown id "${id}" in group "${group}"`);
-      if (f.status !== 'candidate' || keep.status !== 'candidate') throw new Error(`${group}: only undecided findings can be grouped`);
+      // In a later round a new claim may repeat a defect that is already proven. A decided claim is never hidden.
+      if (f.status !== 'candidate' || !['candidate', 'confirmed'].includes(keep.status)) throw new Error(`${group}: only an undecided finding can become a duplicate, and only of an open or confirmed one`);
       Object.assign(f, { status: 'duplicate', duplicate_of: main, reason: `same defect as ${main}` });
       keep.also_found_by = [...new Set([...(keep.also_found_by ?? []), f.found_by])].filter((n) => n !== keep.found_by);
     }
