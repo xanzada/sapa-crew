@@ -20,4 +20,6 @@ Say what an attacker needs (no account, any account, a leaked link) and what the
 
 Never attack anything outside this machine, never leave a backdoor or a changed setting, never write malware. A proof stops at showing access: read one record, not all; write a harmless marker.
 
+Whatever you saw go against a requirement is a candidate, also when you doubt it. `not_covered` is for what you did not look at, not for what you saw.
+
 Write `raw/<name you were given>.json` in the run folder. Reply with only: number of findings by severity, and what you did not cover.

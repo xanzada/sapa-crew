@@ -111,3 +111,18 @@ test('a hunter without a result makes the run incomplete', () => {
   assert.match(renderReport(JSON.parse(fs.readFileSync(path.join(run, 'findings.json'), 'utf8')), []), /\*\*Incomplete\.\*\* No result from: auditor/);
   assert.equal(sapa('merge', '--run', tree({ 'raw/h1.json': { findings: [] } }), '--expect', 'h1').code, 0);
 });
+
+test('a later round keeps earlier numbers and decisions', () => {
+  const raw = (title) => ({ findings: [{ title, kind: 'functional', severity: 'high', file: 'a.js', line: 1 }] });
+  const run = tree({ 'raw/h1.json': raw('one') });
+  assert.equal(sapa('merge', '--run', run, '--expect', 'h1', '--append').code, 2);
+  sapa('merge', '--run', run, '--expect', 'h1');
+  const file = path.join(run, 'findings.json');
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  data.findings[0].status = 'confirmed';
+  fs.writeFileSync(file, JSON.stringify(data));
+  fs.writeFileSync(path.join(run, 'raw', 'h2.json'), JSON.stringify(raw('two')));
+  assert.equal(sapa('merge', '--run', run, '--expect', 'h2').code, 2);
+  assert.equal(sapa('merge', '--run', run, '--expect', 'h2', '--append').code, 0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).findings.map((f) => [f.id, f.title, f.status]), [['F-001', 'one', 'confirmed'], ['F-002', 'two', 'candidate']]);
+});

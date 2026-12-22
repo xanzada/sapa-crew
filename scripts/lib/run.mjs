@@ -29,30 +29,34 @@ export function snapshot({ app, run }) {
 
 const norm = (p) => String(p ?? '').replace(/\\/g, '/').replace(/^\.\//, '');
 
-export function mergeFindings(raws) {
+export function mergeFindings(raws, first = 1) {
   const all = raws.flatMap(({ name, data }) => (data.findings ?? []).map((f) => ({ ...f, file: norm(f.file), found_by: f.found_by ?? name })));
   all.sort((a, b) => (RANK[a.severity] ?? 9) - (RANK[b.severity] ?? 9) || a.file.localeCompare(b.file) || a.line - b.line);
   return all.map((f, i) => {
-    const id = `F-${String(i + 1).padStart(3, '0')}`;
+    const id = `F-${String(first + i).padStart(3, '0')}`;
     const near = all.slice(0, i).findIndex((g) => g.file === f.file && Math.abs(Number(g.line) - Number(f.line)) <= 8);
     const { evidence, ...rest } = f;
-    return { id, status: 'candidate', ...rest, ...(near >= 0 ? { maybe_duplicate_of: `F-${String(near + 1).padStart(3, '0')}` } : {}) };
+    return { id, status: 'candidate', ...rest, ...(near >= 0 ? { maybe_duplicate_of: `F-${String(first + near).padStart(3, '0')}` } : {}) };
   });
 }
 
 // A hunter that was stopped, crashed or forgot its file must not look like a hunter that found nothing.
-export function merge({ run, expect }) {
+// With --append a later round joins the same run: earlier decisions and numbers stay as they are.
+export function merge({ run, expect, append }) {
   if (!run || typeof expect !== 'string') throw new Error('needs --run and --expect <names of all hunters you started>');
   const rawDir = path.join(path.resolve(run), 'raw');
   const raws = fs.readdirSync(rawDir).filter((f) => f.endsWith('.json')).sort()
     .map((f) => ({ name: f.replace(/\.json$/, ''), data: JSON.parse(fs.readFileSync(path.join(rawDir, f), 'utf8')) }));
   const target = path.join(path.resolve(run), 'findings.json');
-  if (fs.existsSync(target)) throw new Error('findings.json already exists; use a new run instead of overwriting decisions');
-  const findings = mergeFindings(raws);
-  const not_covered = raws.flatMap(({ name, data }) => (data.not_covered ?? []).map((x) => `${name}: ${x}`));
-  const missing = expect.split(',').map((n) => n.trim()).filter((n) => n && !raws.some((r) => r.name === n));
-  fs.writeFileSync(target, JSON.stringify({ findings, not_covered, missing }, null, 2));
-  console.log(`${findings.length} candidates from ${raws.length} hunters -> ${target}`);
+  if (fs.existsSync(target) !== Boolean(append)) throw new Error(append ? 'nothing to append to: findings.json does not exist' : 'findings.json already exists; use --append for a later round');
+  const old = append ? load(run) : { findings: [], not_covered: [], merged: [] };
+  const fresh = raws.filter((r) => !old.merged.includes(r.name));
+  const last = Math.max(0, ...old.findings.map((f) => Number(f.id.slice(2))));
+  const findings = mergeFindings(fresh, last + 1);
+  const not_covered = [...old.not_covered, ...fresh.flatMap(({ name, data }) => (data.not_covered ?? []).map((x) => `${name}: ${x}`))];
+  const missing = [...new Set([...(old.missing ?? []), ...expect.split(',').map((n) => n.trim()).filter(Boolean)])].filter((n) => !raws.some((r) => r.name === n));
+  save(run, { findings: [...old.findings, ...findings], not_covered, missing, merged: raws.map((r) => r.name) });
+  console.log(`${findings.length} candidates from ${fresh.length} hunters -> ${target}`);
   for (const f of findings) console.log(`${f.id} [${f.severity}/${f.kind}] ${f.file}:${f.line} ${f.title}${f.maybe_duplicate_of ? ` (maybe same as ${f.maybe_duplicate_of})` : ''}`);
   if (missing.length) { console.log(`INCOMPLETE: no result from ${missing.join(', ')}`); return 1; }
 }

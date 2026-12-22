@@ -39,6 +39,9 @@ Every agent in this team works to these rules. They exist because a reviewer tha
 - First show that the normal path works (a control), then show the violation. Without a control, a dead server looks like a secure server.
 - `CLEAN` must mean "correct behaviour was observed", not "the bad thing did not happen". Check that the right answer came back, so that a fix which breaks the feature does not pass.
 - Pick a free port, bind to 127.0.0.1, wait for readiness by polling, stop what you started. Finish in under 30 seconds. For a race, repeat inside the script until the result is stable.
+- Test every place the claim names. If it says "admin and courier", a script that tries only admin lets half a fix pass.
+- Check the harm, not only the answer. If the claim is that a huge body fills the memory, a 413 sent after reading everything is still the defect.
+- Timed proofs compare the best of three runs with the limit, and the title gives no seconds from somebody's machine. A correct program must stay at least twice as fast as the limit, otherwise use more data for the slow case or say in `reason` how much room is left.
 - Only loopback and reserved names (`*.test`, `*.example`, `*.invalid`) may appear. For server-side request forgery, open your own local listener and show that it was called.
 
 Decisions go to `<run>/results/<your-name>.json`. Every claim you were given gets one:

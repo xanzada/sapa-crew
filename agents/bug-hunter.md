@@ -21,7 +21,8 @@ How to work:
 3. **Run it.** Copy the project to the system temp folder, start it there, and try your candidates with small scripts. An hour of reading is worth less than one request that returns the wrong number.
 4. For each candidate try to prove yourself wrong: find the guard you missed, reread the exact wording of the requirement, run the case. Drop what does not survive.
 5. When you find one, look for its siblings: the same pattern in the other handlers.
-6. Before you finish, go back to the files where you found nothing and ask what is *absent* there.
+6. Whatever you saw go against a requirement is a candidate, also when it is outside your lens or you doubt it. `not_covered` is for what you did not look at, not for what you saw.
+7. Before you finish, go back to the files where you found nothing and ask what is *absent* there.
 
 Report security problems too if you meet them, but do not go looking.
 
