@@ -44,23 +44,30 @@ export function mergeFindings(raws, first = 1) {
 
 // A hunter that was stopped, crashed or forgot its file must not look like a hunter that found nothing.
 // With --append a later round joins the same run: earlier decisions and numbers stay as they are.
+// A file that was taken in is renamed, so an agent that reports again under the same name is read again.
 export function merge({ run, expect, append }) {
   if (!run || typeof expect !== 'string') throw new Error('needs --run and --expect <names of all hunters you started>');
   const rawDir = path.join(path.resolve(run), 'raw');
-  const raws = fs.readdirSync(rawDir).filter((f) => f.endsWith('.json')).sort()
+  const fresh = fs.readdirSync(rawDir).filter((f) => f.endsWith('.json')).sort()
     .map((f) => ({ name: f.replace(/\.json$/, ''), data: JSON.parse(fs.readFileSync(path.join(rawDir, f), 'utf8')) }));
   const target = path.join(path.resolve(run), 'findings.json');
   if (fs.existsSync(target) !== Boolean(append)) throw new Error(append ? 'nothing to append to: findings.json does not exist' : 'findings.json already exists; use --append for a later round');
-  const old = append ? load(run) : { findings: [], not_covered: [], merged: [] };
-  const fresh = raws.filter((r) => !old.merged.includes(r.name));
+  const old = append ? load(run) : { findings: [], not_covered: [] };
   const last = Math.max(0, ...old.findings.map((f) => Number(f.id.slice(2))));
   const findings = mergeFindings(fresh, last + 1);
   const not_covered = [...old.not_covered, ...fresh.flatMap(({ name, data }) => (data.not_covered ?? []).map((x) => `${name}: ${x}`))];
-  const missing = [...new Set([...(old.missing ?? []), ...expect.split(',').map((n) => n.trim()).filter(Boolean)])].filter((n) => !raws.some((r) => r.name === n));
-  save(run, { findings: [...old.findings, ...findings], not_covered, missing, merged: raws.map((r) => r.name) });
+  const missing = [...new Set([...(old.missing ?? []), ...expect.split(',').map((n) => n.trim()).filter(Boolean)])].filter((n) => !fresh.some((r) => r.name === n));
+  save(run, { findings: [...old.findings, ...findings], not_covered, missing });
+  for (const { name } of fresh) setAside(path.join(rawDir, `${name}.json`));
   console.log(`${findings.length} candidates from ${fresh.length} hunters -> ${target}`);
   for (const f of findings) console.log(`${f.id} [${f.severity}/${f.kind}] ${f.file}:${f.line} ${f.title}${f.maybe_duplicate_of ? ` (maybe same as ${f.maybe_duplicate_of})` : ''}`);
-  if (missing.length) { console.log(`INCOMPLETE: no result from ${missing.join(', ')}`); return 1; }
+  if (missing.length) { console.log(`INCOMPLETE: no new result from ${missing.join(', ')}`); return 1; }
+}
+
+function setAside(file) {
+  let n = 1;
+  while (fs.existsSync(`${file}.done${n > 1 ? `-${n}` : ''}`)) n++;
+  fs.renameSync(file, `${file}.done${n > 1 ? `-${n}` : ''}`);
 }
 
 const load = (run) => JSON.parse(fs.readFileSync(path.join(path.resolve(run), 'findings.json'), 'utf8'));
@@ -179,7 +186,7 @@ export function verified({ run }) {
   for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
     const full = path.join(dir, file);
     applyVerification(data.findings, file.replace(/\.json$/, ''), JSON.parse(fs.readFileSync(full, 'utf8')).results);
-    fs.renameSync(full, `${full}.done`);
+    setAside(full);
   }
   save(run, data);
   const list = (fn) => data.findings.filter(fn).map((f) => f.id).join(' ') || '-';

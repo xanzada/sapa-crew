@@ -125,7 +125,7 @@ test('a hunter without a result makes the run incomplete', () => {
   assert.equal(sapa('merge', '--run', run).code, 2);
   const r = sapa('merge', '--run', run, '--expect', 'h1,auditor');
   assert.equal(r.code, 1);
-  assert.match(r.out, /INCOMPLETE: no result from auditor/);
+  assert.match(r.out, /INCOMPLETE: no new result from auditor/);
   assert.match(renderReport(JSON.parse(fs.readFileSync(path.join(run, 'findings.json'), 'utf8')), []), /\*\*Incomplete\.\*\* No result from: auditor/);
   assert.equal(sapa('merge', '--run', tree({ 'raw/h1.json': { findings: [] } }), '--expect', 'h1').code, 0);
 });
@@ -153,4 +153,18 @@ test('a fix counts only after somebody else verified it', () => {
   const r = sapa('verified', '--run', run);
   assert.match(r.out, /holds: F-001\n.*yet: -\nreopened: F-002/s);
   assert.throws(() => applyVerification([{ id: 'F-001', status: 'fixed', fixed_by: 'dev' }], 'dev', [{ id: 'F-001', holds: true, reason: 'x' }]), /cannot be verified by the one who fixed it/);
+});
+
+test('an agent that reports again under the same name is not ignored', () => {
+  const run = path.join(tree({ 'run/raw/x': '' }), 'run');
+  const raw = (title) => fs.writeFileSync(path.join(run, 'raw/h1.json'), JSON.stringify({ findings: title ? [{ title, kind: 'functional', severity: 'low', file: 'a.js', line: 1 }] : [] }));
+  raw('');
+  assert.equal(sapa('merge', '--run', run, '--expect', 'h1').code, 0);
+  raw('second round');
+  assert.equal(sapa('merge', '--run', run, '--expect', 'h1', '--append').code, 0);
+  raw('third round');
+  assert.equal(sapa('merge', '--run', run, '--expect', 'h1', '--append').code, 0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(run, 'findings.json'), 'utf8')).findings.map((f) => f.title), ['second round', 'third round']);
+  assert.equal(sapa('merge', '--run', run, '--expect', 'h1', '--append').code, 1, 'nothing new came from an agent that was started');
+  assert.equal(fs.readdirSync(path.join(run, 'raw')).filter((f) => f.startsWith('h1')).length, 3);
 });
