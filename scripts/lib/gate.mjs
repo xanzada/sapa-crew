@@ -28,7 +28,10 @@ export function lint(finding, runDir, stage) {
   if (stage === 'fixed') {
     if (!finding.fixed_by) problems.push('missing "fixed_by"');
     if (!finding.verified_by) problems.push('nobody verified the fix');
-    else if (finding.verified_by === finding.fixed_by) problems.push('the fixer also signed the verification');
+    for (const [role, by] of [['fixer', 'fixed_by'], ['finder', 'found_by'], ['reproducer', 'reproduced_by']]) {
+      if (finding.verified_by && finding.verified_by === finding[by]) problems.push(`the ${role} also signed the verification`);
+    }
+    if (finding.fixed_by && finding.fixed_by === finding.reproduced_by) problems.push('the fixer also signed the reproduction');
   }
   if (!finding.repro) return [...problems, 'no proof script'];
   const reproDir = path.resolve(runDir, 'repro');

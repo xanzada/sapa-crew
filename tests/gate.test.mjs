@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { tree, sapa } from './helpers.mjs';
-import { foreignHosts } from '../scripts/lib/gate.mjs';
+import { foreignHosts, lint } from '../scripts/lib/gate.mjs';
 
 const PROOF = `import path from 'node:path'; import { pathToFileURL } from 'node:url';
 const { add } = await import(pathToFileURL(path.join(process.env.SAPA_APP, 'add.mjs')));
@@ -146,4 +146,12 @@ test('a defect that came with a fix is compared with the code between the rounds
   fs.writeFileSync(path.join(root, 'between', 'add.mjs'), BAD);
   assert.equal(sapa('snapshot', '--app', path.join(root, 'between'), '--run', path.join(root, 'run'), '--round', '2').code, 0);
   assert.equal(gate(root, 'fixed').code, 0);
+});
+
+test('the verifier is neither the fixer nor the finder nor the one who wrote the proof', () => {
+  const run = path.join(setup(), 'run');
+  const names = (over) => lint(finding({ status: 'fixed', fixed_by: 'dev', verified_by: 'v1', ...over }), run, 'fixed').join();
+  assert.equal(names(), '');
+  for (const other of ['hunter-1', 'reproducer-1', 'dev']) assert.match(names({ verified_by: other }), /also signed the verification/, other);
+  assert.match(names({ reproduced_by: 'dev' }), /the fixer also signed the reproduction/);
 });

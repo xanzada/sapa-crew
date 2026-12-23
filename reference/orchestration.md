@@ -4,7 +4,7 @@ You, the main session, are the lead. You move files and messages between agents,
 
 - **Agents** are called as `sapa:<name>`. If that type is not available, start a general-purpose agent and tell it to read `${CLAUDE_PLUGIN_ROOT}/agents/<name>.md` as its role.
 - **Isolation.** Give an agent its task, the project path, the run folder and the documents it needs. Never tell it what another agent thinks, what you expect, or that something "has probably been fixed". A reproducer receives the claim, expected behaviour, basis and location, not the evidence.
-- **Independence.** Finder, reproducer, fixer and verifier of the same finding are different agents. Pass each its name and write it into `found_by`, `reproduced_by`, `fixed_by`, `verified_by`.
+- **Independence.** Finder, reproducer, fixer and verifier of the same finding are different agents; the gate refuses a finding where they are not. Pass each its name and write it into `found_by`, `reproduced_by`, `fixed_by`, `verified_by`.
 - **Parallel.** Start agents that do not depend on each other in one message. Two agents never edit the same files at the same time.
 - **Size.** Use the table in the audit skill. Tell the user before you start more than ten agents.
 - **Tool.** Where a skill says `sapa merge`, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/sapa.mjs" merge …`. `--help` lists all commands.

@@ -152,7 +152,7 @@ test('a fix counts only after somebody else verified it', () => {
   assert.equal(sapa('fixed', '--run', run, '--by', 'dev', '--ids', 'F-001').code, 2);
   const r = sapa('verified', '--run', run);
   assert.match(r.out, /holds: F-001\n.*yet: -\nreopened: F-002/s);
-  assert.throws(() => applyVerification([{ id: 'F-001', status: 'fixed', fixed_by: 'dev' }], 'dev', [{ id: 'F-001', holds: true, reason: 'x' }]), /cannot be verified by the one who fixed it/);
+  assert.throws(() => applyVerification([{ id: 'F-001', status: 'fixed', fixed_by: 'dev' }], 'dev', [{ id: 'F-001', holds: true, reason: 'x' }]), /cannot be verified by the one who found, proved or fixed it/);
 });
 
 test('an agent that reports again under the same name is not ignored', () => {

@@ -170,7 +170,7 @@ export function applyVerification(findings, name, results) {
   for (const r of results) {
     const f = findings.find((x) => x.id === r.id);
     if (f?.status !== 'fixed') throw new Error(`${name}: ${r.id} is not marked as fixed`);
-    if (f.fixed_by === name) throw new Error(`${name}: ${r.id} cannot be verified by the one who fixed it`);
+    if ([f.fixed_by, f.found_by, f.reproduced_by].includes(name)) throw new Error(`${name}: ${r.id} cannot be verified by the one who found, proved or fixed it`);
     if (typeof r.holds !== 'boolean' || !r.reason) throw new Error(`${name}: ${r.id} needs "holds" (true or false) and "reason"`);
     if (r.holds) Object.assign(f, { verified_by: name, verified: r.reason });
     else Object.assign(f, { status: 'confirmed', reopened: r.reason });
