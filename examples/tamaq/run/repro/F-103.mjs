@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { broken, call, guard, isRefusal } from './helper-r8.mjs';
 
-guard(import.meta.url, { attemptMs: 25_000, totalMs: 50_000 });
+guard({ limitMs: 29_000 });
 
 let gate = null;
 const { scrypt } = crypto;

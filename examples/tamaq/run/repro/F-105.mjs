@@ -11,7 +11,7 @@ import { Server, connect } from 'node:net';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { answersIn, broken, call, guard, isRefusal, startService } from './helper-r8.mjs';
+import { answersIn, broken, call, guard, isRefusal, startService, verdict } from './helper-r8.mjs';
 
 const HEAD_MS = 4000;
 const REQUEST_MS = 6000;
@@ -27,6 +27,7 @@ if (process.env.R8_ROLE === 'service') {
   const load = (file) => import(pathToFileURL(join(process.env.SAPA_APP, 'src', file)).href);
   const [{ createApp }, { loadConfig }] = [await load('app.js'), await load('config.js')];
   const config = loadConfig();
+  let port;
   const provider = {
     /** Takes the money, answers after the time in the card token, then reports the result (REQ-21). */
     async charge({ paymentId, amount, cardToken }) {
@@ -36,7 +37,7 @@ if (process.env.R8_ROLE === 'service') {
         const body = JSON.stringify({ id: `evt_${randomUUID()}`, type: 'payment.succeeded', data: { paymentId, chargeId, amount } });
         const time = Math.floor(Date.now() / 1000);
         const signature = createHmac('sha256', SECRET).update(`${time}.${body}`).digest('hex');
-        await fetch(`http://127.0.0.1:${config.port}/webhooks/payments`, {
+        await fetch(`http://127.0.0.1:${port}/webhooks/payments`, {
           method: 'POST', body, headers: { 'content-type': 'application/json', 'x-tamaq-signature': `t=${time},v1=${signature}` },
         });
       }, 20);
@@ -44,9 +45,10 @@ if (process.env.R8_ROLE === 'service') {
     },
     async refund() { throw new Error('not used'); },
   };
-  await createApp({ ...config, demoMenu: true, passwordCost: { N: 1024, r: 8, p: 1 }, webhookSecret: SECRET, provider }).start(config.port);
+  ({ port } = await createApp({ ...config, demoMenu: true, passwordCost: { N: 1024, r: 8, p: 1 }, webhookSecret: SECRET, provider }).start(config.port));
+  console.log(`http://127.0.0.1:${port}`);
 } else {
-  guard(import.meta.url, { attemptMs: 24_000, totalMs: 29_000 });
+  guard({ limitMs: 29_000 });
   await measure();
 }
 
@@ -200,10 +202,8 @@ async function measure() {
   ]);
   const wrong = [...late, ...served].filter((text) => text !== null);
   if (wrong.length > 0) {
-    console.log(`DEFECT: ${wrong.length} of ${late.length + served.length} cases are wrong (${wrong.join('; ')})`);
-    process.exit(10);
+    await verdict(10, `DEFECT: ${wrong.length} of ${late.length + served.length} cases are wrong (${wrong.join('; ')})`);
   }
-  console.log(`CLEAN: in ${late.length} cases nothing was carried out after a 408 (${Object.keys(ACTIONS).join(', ')}; cut off in the head and in the body) and the `
+  await verdict(0, `CLEAN: in ${late.length} cases nothing was carried out after a 408 (${Object.keys(ACTIONS).join(', ')}; cut off in the head and in the body) and the `
     + `repeated ones were carried out once; all ${served.length} clients that were complete in time got their answer, also a slow one with a stalled request behind it`);
-  process.exit(0);
 }

@@ -9,7 +9,7 @@ import { connect } from 'node:net';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { answersIn, broken, call, guard, isRefusal, startService } from './helper-r8.mjs';
+import { answersIn, broken, call, guard, isRefusal, startService, verdict } from './helper-r8.mjs';
 
 const DELAYS = [7, 12]; // seconds; the service itself waits 15 s for the provider
 const GRACE_MS = 8000; // after the same top-up has been answered on a connection of its own
@@ -20,6 +20,7 @@ if (process.env.R8_ROLE === 'service') {
   const load = (file) => import(pathToFileURL(join(process.env.SAPA_APP, 'src', file)).href);
   const [{ createApp }, { loadConfig }] = [await load('app.js'), await load('config.js')];
   const config = loadConfig();
+  let port;
   const provider = {
     /** Takes the money, answers after the time in the card token, then reports the result (REQ-21). */
     async charge({ paymentId, amount, cardToken }) {
@@ -29,7 +30,7 @@ if (process.env.R8_ROLE === 'service') {
         const body = JSON.stringify({ id: `evt_${randomUUID()}`, type: 'payment.succeeded', data: { paymentId, chargeId, amount } });
         const time = Math.floor(Date.now() / 1000);
         const signature = createHmac('sha256', SECRET).update(`${time}.${body}`).digest('hex');
-        await fetch(`http://127.0.0.1:${config.port}/webhooks/payments`, {
+        await fetch(`http://127.0.0.1:${port}/webhooks/payments`, {
           method: 'POST', body, headers: { 'content-type': 'application/json', 'x-tamaq-signature': `t=${time},v1=${signature}` },
         });
       }, 20);
@@ -37,9 +38,10 @@ if (process.env.R8_ROLE === 'service') {
     },
     async refund() { throw new Error('not used'); },
   };
-  await createApp({ ...config, webhookSecret: SECRET, provider }).start(config.port);
+  ({ port } = await createApp({ ...config, webhookSecret: SECRET, provider }).start(config.port));
+  console.log(`http://127.0.0.1:${port}`);
 } else {
-  guard(import.meta.url, { attemptMs: 28_000, totalMs: 45_000 });
+  guard({ limitMs: 29_000 });
   await measure();
 }
 
@@ -105,9 +107,8 @@ async function measure() {
   const lost = tests.filter((test) => !topUpAnswered(test));
   const noRefusal = tests.filter((test) => topUpAnswered(test) && !isRefusal(test.answers[1], 413));
   if (lost.length + noRefusal.length === 0) {
-    console.log(`CLEAN: all ${tests.length} connections got the 202 for the top-up (provider answers after ${DELAYS.join(' and ')} s) and then the `
+    await verdict(0, `CLEAN: all ${tests.length} connections got the 202 for the top-up (provider answers after ${DELAYS.join(' and ')} s) and then the `
       + `413 for the incomplete request (${INCOMPLETE.map(({ name }) => name).join('; ')})`);
-    process.exit(0);
   }
   await sleep(500); // for the last messages of the provider
   const { body: wallet } = await call(port, 'GET', '/wallet', { token });
@@ -117,6 +118,5 @@ async function measure() {
     parts.push(`${lost.length} of ${tests.length} top-ups were not answered, although ${wallet.balance / 10_000} of ${tests.length + controls.length} were charged and credited (${list(lost)})`);
   }
   if (noRefusal.length > 0) parts.push(`${noRefusal.length} of ${tests.length} incomplete requests got no 413 (${list(noRefusal)})`);
-  console.log(`DEFECT: ${parts.join('; ')}`);
-  process.exit(10);
+  await verdict(10, `DEFECT: ${parts.join('; ')}`);
 }

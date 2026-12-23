@@ -1,76 +1,104 @@
-// Shared by F-096.mjs and F-097.mjs: a guarded run, a service in its own process, and a reader for raw answers.
-import { spawn, spawnSync } from 'node:child_process';
+// Shared by F-096, F-097, F-103 and F-105: how a run ends, a service in its own process, and a reader for raw answers.
+import { spawn } from 'node:child_process';
 import { request } from 'node:http';
-import { createServer } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
 
-const CRASHED = 3;
-let service;
+/** The process of the service, its port once it listens, and a promise of its end: { code, signal }. */
+let service = null;
+let result = null;
 
-export function broken(why, code = 2) {
-  console.log(`BROKEN: ${why?.stack ?? why}`);
-  process.exit(code);
+/**
+ * Ends the run with this result and never returns. The first result counts, except that an error (2) also takes the
+ * place of a verdict that has not been given yet.
+ *
+ * A service that dies resets all its connections, and a client sees that a moment before it learns of the end. Such a
+ * reset must look neither like a lost answer nor like a mistake of the proof. So no result counts, also no error,
+ * before the service has answered once more. If it is gone, its end decides instead.
+ */
+async function finish(code, line) {
+  const first = result === null;
+  if (first || (code === 2 && result.code !== 2)) result = { code, line };
+  if (!first) return new Promise(() => {});
+  if (service?.port) {
+    const answers = call(service.port, 'GET', '/health').then(({ status }) => status === 200, () => false);
+    const alive = await Promise.race([answers, service.ended.then(() => false)]);
+    if (!alive) return endOfService(await Promise.race([service.ended, sleep(3000, null)]), result.line);
+  }
+  console.log(result.line);
+  return process.exit(result.code);
 }
 
 /**
- * Node itself sometimes dies on Windows (0xC0000409, without a message), whatever the service does. The measurement
- * therefore runs in a second process. It is repeated only after such a crash, and only if a whole attempt still fits.
- * In the second process this function returns, in the first one it ends with the verdict.
+ * Node itself sometimes dies on Windows (0xC0000409, without a message), in the service as well as in the proof. That
+ * is no result, so the run then ends in the same way, and the gate repeats it as after any crash of the runtime.
  */
-export function guard(url, { attemptMs, totalMs }) {
-  if (!process.env.R8_ROLE) {
-    if (!process.env.SAPA_APP) broken('SAPA_APP is not set');
-    const end = Date.now() + totalMs;
-    do {
-      const { status, stdout } = spawnSync(process.execPath, [fileURLToPath(url)], {
-        env: { ...process.env, R8_ROLE: 'measure' }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout: attemptMs + 2000,
-      });
-      if ([0, 10, 2].includes(status)) {
-        process.stdout.write(stdout);
-        process.exit(status);
-      }
-      console.error(`an attempt ended without a verdict (${status}) ${stdout.trim()}`);
-    } while (Date.now() + attemptMs < end);
-    broken('no attempt came to a verdict');
-  }
-  process.on('exit', () => service?.kill());
-  process.on('uncaughtException', (err) => broken(err));
-  process.on('unhandledRejection', (err) => broken(err));
-  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => broken(signal));
-  setTimeout(() => broken('no verdict in time'), attemptMs).unref();
+function endOfService(end, line) {
+  if (end?.signal) return process.kill(process.pid, end.signal);
+  const crashed = end?.code >= 0xC0000000;
+  if (crashed) console.log(`the runtime of the service crashed (${end.code}), no verdict`);
+  else console.log(`BROKEN: ${end ? `the service has ended by itself (${end.code})` : 'the service does not answer any more'}; before that: ${line}`);
+  return process.exit(crashed ? end.code : 2);
+}
+
+/** Gives the verdict: 10 for DEFECT, 0 for CLEAN. */
+export const verdict = (code, line) => finish(code, line);
+
+/** For everything that is no verdict. Throws, so that the caller does not go on. */
+export function broken(why) {
+  throw new Error(why);
+}
+
+/** Sees to it that a run always ends, and that an error never ends in a verdict. */
+export function guard({ limitMs }) {
+  process.on('exit', () => service?.process.kill());
+  const fail = (err) => finish(2, `BROKEN: ${err?.stack ?? err}`);
+  process.on('uncaughtException', fail);
+  process.on('unhandledRejection', fail);
+  const stop = (why) => { console.log(`BROKEN: ${why}`); process.exit(2); };
+  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => stop(signal));
+  setTimeout(() => stop('no verdict in time'), limitMs).unref();
 }
 
 export function call(port, method, path, { token, body } = {}) {
   return new Promise((resolve, reject) => {
     const headers = { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) };
+    const fail = (err) => reject(new Error(`${method} ${path}: ${err.message}`));
     request({ host: '127.0.0.1', port, method, path, headers, agent: false }, (res) => {
       let text = '';
-      res.setEncoding('utf8').on('data', (part) => { text += part; }).on('end', () => resolve({ status: res.statusCode, body: JSON.parse(text) }));
-    }).on('error', reject).end(body && JSON.stringify(body));
+      res.setEncoding('utf8').on('data', (part) => { text += part; }).on('error', fail);
+      res.on('end', () => {
+        try { resolve({ status: res.statusCode, body: JSON.parse(text) }); } catch (err) { fail(err); }
+      });
+    }).on('error', fail).end(body && JSON.stringify(body));
   });
 }
 
-/** Starts the service from SAPA_APP, or `script`, in its own process and returns the port. */
+/** Starts the service from SAPA_APP, or `script`, in its own process on a free port and returns the port. */
 export async function startService(script = 'src/server.js', extraEnv = {}) {
-  const port = await new Promise((resolve, reject) => {
-    const probe = createServer().once('error', reject).listen(0, '127.0.0.1', () => {
-      const { port: free } = probe.address();
-      probe.close(() => resolve(free));
+  if (!process.env.SAPA_APP) broken('SAPA_APP is not set');
+  const env = { ...process.env, DB_PATH: ':memory:', PORT: '0', ...extraEnv };
+  for (const name of ['ADMIN_PHONE', 'ADMIN_PASSWORD', 'DEMO', 'CLIENT_ADDRESS_HEADER']) delete env[name];
+  const child = spawn(process.execPath, [script], { cwd: process.env.SAPA_APP, env, stdio: ['ignore', 'pipe', 'inherit'] });
+  const ended = new Promise((resolve) => { child.on('exit', (code, signal) => resolve({ code, signal })); });
+  service = { process: child, port: null, ended };
+  // With port 0 the system picks a free one, and the service says which (see its README): no other run can take it.
+  let output = '';
+  const listening = new Promise((resolve) => {
+    child.stdout.setEncoding('utf8').on('data', (text) => {
+      output += text;
+      const [, port] = /http:\/\/127\.0\.0\.1:(\d+)/.exec(output) ?? [];
+      if (port) resolve(Number(port));
     });
   });
-  const env = { ...process.env, DB_PATH: ':memory:', PORT: String(port), ...extraEnv };
-  for (const name of ['ADMIN_PHONE', 'ADMIN_PASSWORD', 'DEMO', 'CLIENT_ADDRESS_HEADER']) delete env[name];
-  service = spawn(process.execPath, [script], { cwd: process.env.SAPA_APP, env, stdio: ['ignore', 'ignore', 'inherit'] });
-  // A service that is gone must not look like a lost answer.
-  service.on('exit', (code) => broken(`the service has ended by itself (${code})`, CRASHED));
-  for (let i = 0; i < 200; i += 1) {
-    if ((await call(port, 'GET', '/health').catch(() => null))?.status === 200) return port;
-    await sleep(50);
+  const port = await Promise.race([listening, ended.then(() => null), sleep(15_000, null, { ref: false })]);
+  if (!port) {
+    if (child.exitCode !== null || child.signalCode !== null) endOfService(await ended, 'it was starting');
+    broken('the service did not get ready');
   }
-  return broken('the service did not get ready');
+  service.port = port;
+  ended.then(() => finish(2, 'the service was still needed'));
+  return port;
 }
-
 /** All complete final answers in the received text (latin1), in order; interim ones like 100 Continue are left out. */
 export function answersIn(received) {
   const answers = [];

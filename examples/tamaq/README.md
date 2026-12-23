@@ -20,7 +20,9 @@ Needs Node.js 24 and nothing else. From the root of this repository:
 node scripts/sapa.mjs gate --app examples/tamaq/after --run examples/tamaq/run --stage fixed
 ```
 
-This runs every proof twice, once on the old code, where it has to find the defect, and once on the new code, where it must not. It takes about seven minutes. The two speed proofs, F-011 and F-039, need a machine that is not busy with something else.
+This runs every proof twice, once on the old code, where it has to find the defect, and once on the new code, where it must not. It takes about seven minutes on a machine that is not busy with something else.
+
+Where it was run: on a Windows laptop with 4 cores all 46 proofs hold. On GitHub's Linux and Windows machines, which have fewer cores, 45 hold and F-039, the waiting time at the sign-in, does not: its time limit was set on the laptop. Whether only the limit is wrong or the sign-in is still too slow on a small machine is being looked into.
 
 One proof alone, on the old code and then on the new code:
 
@@ -46,7 +48,8 @@ The project's own tests: `cd examples/tamaq/after`, then `node --test`.
 
 - **F-055**: the specification contradicts itself about free delivery after a promo code. Only the owner can decide.
 - **F-068**: the specification does not say what happens to the stock when an unlimited dish gets a limit while it is on order.
-- **Speed without a requirement.** A report over 20,000 orders with 20 lines each takes about two seconds, and nobody else is answered meanwhile. After a long stop the first order cancels all overdue ones at once: half a second for 200, about 13 seconds for 5,000. The specification sets no limit for either, so the owner has to say what is enough.
+- **Speed of the report.** The specification allows 3 seconds for 20,000 orders. Measured on a quiet laptop, median of seven: 0.7 s with one line per order, 1.6 s with 20 and 2.6 s with 50, the most an order may have; one of the seven runs with 50 lines took 4.2 s. A slower or busy machine can go over the limit, and nobody else is answered while the report is built.
+- **After a long stop** the first order cancels all overdue ones at once: half a second for 200, about 13 seconds for 5,000. The specification sets no limit for this.
 - **F-106**: if a request without a `Host` header and a complete order arrive in one piece, only the refusal is answered, but the order is created. Found in the last check, also in the original code, not fixed.
 - One test is marked as a known limit: on a machine where one password calculation takes about a second, a few hundred connections can keep customers waiting at the sign-in.
 

@@ -5,14 +5,14 @@
 // said here about clients that fall silent. Whether the connection is usable after the 413 is not asked either.
 import { Socket } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { answersIn, broken, guard, isRefusal, startService } from './helper-r8.mjs';
+import { answersIn, broken, guard, isRefusal, startService, verdict } from './helper-r8.mjs';
 
 const KB = 1024;
 const LIMIT = 64 * KB;
 const WRITE_MS = 200;
 const ANSWER_MS = 8000;
 
-guard(import.meta.url, { attemptMs: 56_000, totalMs: 58_000 });
+guard({ limitMs: 56_000 });
 const port = await startService();
 
 /** Sends `bytes` evenly over `seconds` by the clock, so that a busy machine does not change the time, then reads. */
@@ -76,9 +76,7 @@ const runs = SLOW.flatMap((pace) => FRAMINGS.map(async ({ framing, chunked }) =>
 const results = await Promise.all(runs);
 const lost = results.filter(({ good }) => !good);
 if (lost.length > 0) {
-  console.log(`DEFECT: ${lost.length} of ${results.length} slow clients on a kept connection did not get the 413 (${lost.map(({ name, text }) => `${name}: ${text}`).join('; ')}); `
+  await verdict(10, `DEFECT: ${lost.length} of ${results.length} slow clients on a kept connection did not get the 413 (${lost.map(({ name, text }) => `${name}: ${text}`).join('; ')}); `
     + 'with 64 KB in the same time all of them got their answer');
-  process.exit(10);
 }
-console.log(`CLEAN: all ${results.length} slow clients on a kept connection got the 413 with the error object after sending everything (${results.map(({ name }) => name).join('; ')})`);
-process.exit(0);
+await verdict(0, `CLEAN: all ${results.length} slow clients on a kept connection got the 413 with the error object after sending everything (${results.map(({ name }) => name).join('; ')})`);
