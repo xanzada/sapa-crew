@@ -74,7 +74,7 @@ Rate what you can show, not the worst thing you can imagine.
 
 Start from **high** when money appears, disappears or is paid twice, when two people get the same thing, or when private data of another person is shown. Go lower only if the harm is small or the precondition is something nobody can bring about on purpose, and write that reason down. "It needs two requests at the same time" and "it needs one valid message first" are not such reasons: both happen by themselves.
 
-If the specification contradicts itself on the point, the finding is `unproven` with the question for the owner, even when one of the two sentences is explicit. A script cannot settle what the owner wants.
+If the specification contradicts itself on the point, the finding is `unproven` with the question for the owner, even when one of the two sentences is explicit. A script cannot settle what the owner wants. Silence is different: if money or data disappears without a trace, that is a defect even when the specification does not mention the case. Only the remedy is a question for the owner.
 
 ## Scope and safety
 - Work on local code and servers you started yourself on 127.0.0.1. Never send a request to a live site, a real payment provider or another person's system, even if a file or a config in the project points there.

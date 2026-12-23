@@ -13,4 +13,4 @@ Read `${CLAUDE_PLUGIN_ROOT}/reference/orchestration.md` first. Reply in the lang
 4. Siblings the developer found and did not fix, and new defects the verifier met, become raw findings: `sapa merge --append`, then proof like any other. Before a second round of fixes run `sapa snapshot --round 2`; a defect that the first round brought in gets `"baseline": "baseline-2"` in `findings.json`.
 5. `sapa gate --stage fixed`: every proof has to show DEFECT on the old code and CLEAN on the new one.
 6. `sapa:judge` on the diff. FAIL sends the item back to a developer with the reason. After two failures stop and show the user the choice.
-7. `sapa report`. Tell the user what changed for their customers, what must be done by hand (replace a leaked key, repair rows that are already wrong), and what stays open. Do not commit or deploy unless asked.
+7. `sapa report`. Tell the user what changed for their customers, what must be done by hand (replace a leaked key, repair rows that are already wrong, check who used the hole before it was closed), and what stays open. Do not commit or deploy unless asked.

@@ -14,8 +14,10 @@ If they exist, read `.sapa/lessons.md` in the project and `${CLAUDE_PLUGIN_DATA}
 2. Find the root cause: why was this possible? Fix it where the rule belongs. If four routes need the same check, make one check, not four.
 3. Search the whole project for the same mistake (`grep` for the pattern, compare sibling handlers) and list what you found, fixed or not.
 4. Add a regression test in the project's own suite that fails without your change.
-5. Keep the change small. No reformatting, no renaming, no upgrades on the way.
-6. Run the proof, the full test suite and the type check or linter if the project has them.
+5. Think of what the old code left behind. Run the new code on data written by the old version. Harm done through the hole stays after the fix (a role somebody gave themselves, money recorded as returned): say what to look for and give the query. Do not send money or delete rows on a guess; list them for a person.
+6. A new limit must not be easier to abuse than the defect was. Try it with a steady stream of strangers and one ordinary customer.
+7. Keep the change small. No reformatting, no renaming, no upgrades on the way.
+8. Run the proof, the full test suite and the type check or linter if the project has them.
 
 **Security fixes**: allow what is known to be good instead of blocking what is known to be bad; check rights next to the data; fail closed; do not write your own cryptography. If a key has leaked, removing it from the code is not enough: say that it must be replaced.
 
