@@ -17,3 +17,14 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - run: node scripts/sapa.mjs gate --app examples/tamaq/after --run examples/tamaq/run --stage fixed
+      - name: What the proofs that measure time saw on this machine
+        if: always()
+        shell: bash
+        run: |
+          node -e '
+          const os = require("node:os");
+          console.log(`${os.availableParallelism()} logical processors, ${os.cpus()[0]?.model}`);
+          const { results } = JSON.parse(require("node:fs").readFileSync("examples/tamaq/run/gate-fixed.json", "utf8"));
+          for (const r of results.filter((x) => ["F-011", "F-039"].includes(x.id)))
+            for (const run of r.runs) console.log(`\n${r.id} on ${run.on}, ${run.ms} ms\n${run.tail}`);
+          '

@@ -160,7 +160,7 @@ Evidence gate (fixed): **passed**, 46 of 46 proofs hold.
 
 - Where: `src/auth.js:71`
 - What happens: Sign-ins for numbers without an account keep customers out. In a burst of 100 nothing is refused, and a customer with the right password is still waiting after 15 idle sign-in times.
-- Expected: A burst is partly refused, and during a steady stream that fills the places a customer with the right password who retries gets in within 24 idle sign-in times.
+- Expected: A burst is partly refused, and during a steady stream that fills the places a customer with the right password who retries gets in within the time this machine needs to calculate 46 passwords (up to 1.3.0 the proof said 24 idle sign-in times, which is the same on the laptop with 4 cores and too little on smaller machines).
 - Basis: CWE-770; OWASP API4:2023
 - Found by: hunter-load; proved by: reproducer-1
 - Proof: `repro/F-039.mjs`
