@@ -18,10 +18,12 @@ export function init({ app }) {
   console.log(dir);
 }
 
-export function snapshot({ app, run }) {
-  if (!app || !run) throw new Error('needs --app and --run');
-  const dest = path.join(path.resolve(run), 'baseline');
-  if (fs.existsSync(dest)) throw new Error('baseline already exists; it must stay the code as it was before any fix');
+// Round 1 is "baseline". A defect that a fix brought in needs the code between the rounds: --round 2 and so on.
+export function snapshot({ app, run, round = 1 }) {
+  if (!app || !run || !/^[1-9]$/.test(String(round))) throw new Error('needs --app and --run, and --round 2 to 9 for a later round');
+  const name = Number(round) === 1 ? 'baseline' : `baseline-${round}`;
+  const dest = path.join(path.resolve(run), name);
+  if (fs.existsSync(dest)) throw new Error(`${name} already exists; it must stay the code as it was before the fixes of that round`);
   const copy = copyProject(path.resolve(app));
   fs.cpSync(copy.dest, dest, { recursive: true, verbatimSymlinks: true });
   console.log(dest);

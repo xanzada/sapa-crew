@@ -74,8 +74,9 @@ export async function runGate({ app, run: runDir, stage, timeoutMs = 45_000, job
   const { findings, missing = [] } = JSON.parse(fs.readFileSync(path.join(runDir, 'findings.json'), 'utf8'));
   const wanted = stage === 'fixed' ? 'fixed' : 'confirmed';
   const selected = findings.filter((f) => f.status === wanted);
-  const baseline = path.join(runDir, 'baseline');
-  if (stage === 'fixed' && !fs.existsSync(baseline)) throw new Error('no baseline: run "sapa snapshot" before fixing');
+  // The old code of a finding: the first snapshot, or a later one if the defect came with a fix.
+  const before = (f) => path.join(runDir, /^baseline-[2-9]$/.test(f.baseline) ? f.baseline : 'baseline');
+  if (stage === 'fixed') for (const f of selected) if (!fs.existsSync(before(f))) throw new Error(`no ${path.basename(before(f))}: run "sapa snapshot" before fixing`);
 
   const check = async (f) => {
     const problems = lint(f, runDir, stage);
@@ -86,7 +87,7 @@ export async function runGate({ app, run: runDir, stage, timeoutMs = 45_000, job
         for (const r of runs) if (r.verdict !== 'DEFECT') problems.push(`proof said ${r.verdict} (exit ${r.code}), expected DEFECT`);
       } else {
         // The same proof has to fail on the old code and pass on the new one.
-        runs.push({ on: 'baseline', ...(await prove(f, runDir, baseline, timeoutMs)) });
+        runs.push({ on: 'baseline', ...(await prove(f, runDir, before(f), timeoutMs)) });
         for (let i = 0; i < 2; i++) runs.push({ on: 'app', ...(await prove(f, runDir, app, timeoutMs)) });
         if (runs[0].verdict !== 'DEFECT') problems.push(`proof does not catch the old code (${runs[0].verdict})`);
         for (const r of runs.slice(1)) if (r.verdict !== 'CLEAN') problems.push(`still ${r.verdict} after the fix (exit ${r.code})`);

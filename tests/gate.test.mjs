@@ -137,3 +137,13 @@ say('start'); await new Promise((r) => setTimeout(r, 300)); say('end'); process.
     else running--;
   }
 });
+
+test('a defect that came with a fix is compared with the code between the rounds', () => {
+  const f = { status: 'fixed', fixed_by: 'dev', verified_by: 'v', baseline: 'baseline-2' };
+  const root = setup(f, { app: GOOD, baseline: GOOD });
+  assert.match(gate(root, 'fixed').out, /no baseline-2/);
+  fs.mkdirSync(path.join(root, 'between'));
+  fs.writeFileSync(path.join(root, 'between', 'add.mjs'), BAD);
+  assert.equal(sapa('snapshot', '--app', path.join(root, 'between'), '--run', path.join(root, 'run'), '--round', '2').code, 0);
+  assert.equal(gate(root, 'fixed').code, 0);
+});

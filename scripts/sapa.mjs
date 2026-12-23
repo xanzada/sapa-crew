@@ -8,7 +8,8 @@ import { mutate } from './lib/mutate.mjs';
 const HELP = `sapa <command> [options]
 
   init      --app <dir>                         create .sapa/runs/<id>/ and print its path
-  snapshot  --app <dir> --run <dir>             keep a copy of the code before fixing (baseline)
+  snapshot  --app <dir> --run <dir>             keep a copy of the code before fixing (baseline);
+                                                --round 2 for the code between two rounds of fixes
   merge     --run <dir> --expect <name,...>     join raw/*.json into findings.json, flag likely duplicates;
                                                 exit 1 if one of the hunters you started left no result; --append for a later round
   dedupe    --run <dir> --map "F-001:F-002,F-003 F-008:F-009"
