@@ -1,7 +1,7 @@
 {
   "name": "sapa",
   "displayName": "Sapa Crew",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "A crew of QA, system analysis, security and engineering agents in which no finding counts until an independent agent has proved it with a script and a judge has re-run the proof.",
   "author": { "name": "xanzada", "url": "https://github.com/xanzada" },
   "repository": "https://github.com/xanzada/sapa-crew",
