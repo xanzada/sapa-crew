@@ -41,7 +41,7 @@ The most useful moment was a fix that made things worse. A limit on simultaneous
 
 ### Where the crew itself went wrong
 
-- Its own fixes brought in three small defects (F-086, F-087 and F-093). Verifiers found all three.
+- Its own fixes brought in six defects: five low (F-086, F-087, F-093, F-096, F-097) and one medium (F-105, a request that had been refused could still charge a card). Verifiers found all six, F-105 only in the third check of the same file.
 - A customer's money that disappears without a trace was filed as a question for the owner (F-082). The final judge corrected it.
 - Several of its regression tests measured the speed of the machine and failed when four copies ran at once. The verifiers and the judge had missed that; it came out when the tests were measured. The sample above leaves those tests out.
 
