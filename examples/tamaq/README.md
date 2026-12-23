@@ -40,7 +40,7 @@ The project's own tests: `cd examples/tamaq/after`, then `node --test`.
 - **F-082**: the crew had called it a question for the owner. The judge disagreed, because the customer's money disappeared without a trace.
 - **F-093, F-096, F-097, F-105**: brought in by our own fixes and caught by the agents that checked them. F-105 could have charged a card twice.
 - **F-091 to F-102**: small things that outsiders, the test engineer and the last verifiers still found after the judge had said yes.
-- **F-062 to F-066, F-103**: claims that sound right and are wrong. Each was rejected after it had been tried.
+- **F-062 to F-066, F-103**: claims that sound right and are wrong. Each was rejected after it had been tried. The code was made stricter for F-103 all the same.
 
 ## Open
 

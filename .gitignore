@@ -2,3 +2,4 @@ node_modules/
 .sapa/
 __pycache__/
 *.log
+examples/*/run/gate-*.json

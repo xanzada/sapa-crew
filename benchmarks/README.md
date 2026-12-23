@@ -43,11 +43,11 @@ The most useful moment was a fix that made things worse. A limit on simultaneous
 
 - Its own fixes brought in six defects: five low (F-086, F-087, F-093, F-096, F-097) and one medium (F-105, a request that had been refused could still charge a card). Verifiers found all six, F-105 only in the third check of the same file.
 - A customer's money that disappears without a trace was filed as a question for the owner (F-082). The final judge corrected it.
-- Several of its regression tests measured the speed of the machine and failed when four copies ran at once. The verifiers and the judge had missed that; it came out when the tests were measured. The sample above leaves those tests out.
+- Several of its regression tests measured the speed of the machine and failed when four copies ran at once. The verifiers and the judge had missed that; it came out when the tests were measured. The sample above leaves those tests out. It was taken a little later than the rest of the table, when the crew had 83 tests.
 
 After the comparison the crew went on: it fixed what the outsider, the judge, the last verifier and the test engineer had found. The numbers in the table do not describe that later state.
 
-A new outside auditor then read the later state, with the same task and no knowledge of what had happened before. They reported ten points: none critical, none high, no security hole. Four were proved, all low. The other six are cases that the specification leaves open. So the list did not become empty, but what is left on it is small. The crew closed those four as well; [`examples/tamaq`](../examples/tamaq) shows the result, and no outsider has read that last change.
+A new outside auditor then read the later state, with the same task and no knowledge of what had happened before. They reported ten points: none critical, none high, no security hole. Four were proved, all low. The other six are cases that the specification leaves open. So the list did not become empty. It was not complete either: the code they read already contained F-105, a request that could charge a card after it had been refused, and they did not report it. One of the crew's own verifiers found it afterwards. The crew closed F-105 and those four; [`examples/tamaq`](../examples/tamaq) shows the result, and no outsider has read that last change.
 
 ## Price
 
@@ -60,7 +60,7 @@ New input and output tokens of every agent, from the session's own records; text
 | Densaulyq, plain, find | 0.42 M | 19 |
 | Densaulyq, crew, find | 1.8 M | 172 |
 
-So finding cost about four times as much as one agent, and the whole way with fixes and independent checks about twenty times as much.
+So finding cost about four times as much as one agent, and the whole way with fixes and independent checks about twenty times as much. The work after the comparison is not in the table; it cost another 7.2 M.
 
 ## What this does not show
 
