@@ -729,7 +729,7 @@
       "file": "src/auth.js",
       "line": 71,
       "claim": "Sign-ins for numbers without an account keep customers out. In a burst of 100 nothing is refused, and a customer with the right password is still waiting after 15 idle sign-in times.",
-      "expected": "A burst is partly refused, and during a steady stream that fills the places a customer with the right password who retries gets in within the time this machine needs to calculate 46 passwords (up to 1.3.0 the proof said 24 idle sign-in times, which is the same on the laptop with 4 cores and too little on smaller machines).",
+      "expected": "A burst is partly refused, and during a steady stream that fills the places a customer with the right password who retries gets in within the time this machine needs to calculate 46 passwords (the proof first said 24 idle sign-in times, which is about the same on the laptop with 4 cores and was too little on other machines).",
       "basis": "CWE-770; OWASP API4:2023",
       "found_by": "hunter-load",
       "repro": "repro/F-039.mjs",

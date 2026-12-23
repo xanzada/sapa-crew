@@ -22,7 +22,9 @@ node scripts/sapa.mjs gate --app examples/tamaq/after --run examples/tamaq/run -
 
 This runs every proof twice, once on the old code, where it has to find the defect, and once on the new code, where it must not. It takes about seven minutes on a machine that is not busy with something else.
 
-Where it was run: on a Windows laptop with 4 cores all 46 proofs hold. On GitHub's Linux and Windows machines, which have fewer cores, 45 hold and F-039, the waiting time at the sign-in, does not: its time limit was set on the laptop. Whether only the limit is wrong or the sign-in is still too slow on a small machine is being looked into.
+Where it was run: all 46 proofs hold on a Windows laptop with 4 cores and on GitHub's Linux and Windows machines, in three runs on each of the two systems ([example-gate](../../.github/workflows/example-gate.yml) in the Actions tab).
+
+The first two runs on GitHub held only 45. F-039, the waiting time at the sign-in, had a time limit made for the laptop. The author of the proof measured it with 4, 2 and 1 cores and found that the limit was wrong and not the code: with fewer cores it was too short for the work, and on a fast machine it was shorter than the two seconds a sign-in may wait in line before it is refused. The proof now measures first how fast the machine calculates passwords. The specification sets no limit for this waiting time, so the limit is ours. Two weak spots remain: beside other heavy work F-039 can fail without a defect, so run the gate on a quiet machine, and with a single core it can now and then miss the defect.
 
 One proof alone, on the old code and then on the new code:
 
