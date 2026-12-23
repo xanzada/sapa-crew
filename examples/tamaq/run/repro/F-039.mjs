@@ -9,7 +9,8 @@
 //    calculates LIMIT_PASSWORDS passwords, about twice as many as there are people here.
 //    CLEAN = in two runs all of them get their tokens in time while the stream is really being answered.
 //    One run would not do: where customers are kept out, all of them can still slip in at a lucky moment.
-// 2. Burst: 100 sign-ins at once, each for another number without an account.
+// 2. Burst: 100 sign-ins at once, each for another number without an account; more on a fast machine, so
+//    that it cannot work them all off before the deadline.
 //    DEFECT = the correct sign-in is still pending after the time in which this machine calculates
 //    BURST_PASSWORDS passwords, while NO burst attempt was refused, after enough outcomes were seen.
 //    CLEAN = the correct sign-in completes AND some burst attempts were refused.
@@ -46,7 +47,9 @@ const PASSWORD_MS_MIN = 125;
 const SLOWER = 1.4; // from here on the machine is no longer the one that was measured
 
 // Burst
-const BURST = 100;
+const BURST_MIN = 100;
+const BURST_MAX = 400; // a service may bound its line; ours holds 500, and the stream's last requests stand in it too
+const BURST_OVER = 1.5; // times what this machine calculates until the deadline
 const BURST_PASSWORDS = 30;
 const REFUSAL_MIN = 10; // burst outcomes we must observe before trusting "0 refused"
 const HARD_CAP_MS = 24000;
@@ -154,11 +157,12 @@ async function idleTime() {
   return Math.min(known, unknown);
 }
 
-async function burstCase(passwordMs, idle) {
+async function burstCase(passwordMs, measured, idle) {
   const deadline = BURST_PASSWORDS * passwordMs;
+  const size = Math.min(BURST_MAX, Math.max(BURST_MIN, Math.ceil((BURST_OVER * deadline) / measured)));
   const burst = { done: 0, refused: 0, checked: 0 };
   const wrongBefore = stream.wrong; // the last sign-ins of the stream still stand in line, they count as taken in
-  for (let i = 0; i < BURST; i += 1) {
+  for (let i = 0; i < size; i += 1) {
     login(newNumber(), 'password123', 38000)
       .then((r) => { burst.done += 1; if (refusedStatus(r.status)) burst.refused += 1; else burst.checked += 1; })
       .catch(() => { burst.done += 1; });
@@ -191,19 +195,19 @@ async function burstCase(passwordMs, idle) {
     // Settle: give burst outcomes time to be observed before deciding (bounded, relative).
     const settleUntil = Date.now() + Math.max(2500, deadline);
     // The count is for the bigger stream; without time for that one there is nothing to wait for.
-    while (Date.now() < settleUntil && burst.done < BURST && (burst.refused === 0 || timeLeft() > oneRunTakes(passwordMs))) await delay(50);
+    while (Date.now() < settleUntil && burst.done < size && (burst.refused === 0 || timeLeft() > oneRunTakes(passwordMs))) await delay(50);
   }
 
   if (got200 && burst.refused > 0) {
-    return ['CLEAN', `burst of ${BURST}: a correct sign-in completed in ${gotMs}ms while ${burst.refused}/${burst.done} burst attempts were refused and ${burst.checked} checked`, burst.checked + stream.wrong - wrongBefore];
+    return ['CLEAN', `burst of ${size}: a correct sign-in completed in ${gotMs}ms while ${burst.refused}/${burst.done} burst attempts were refused and ${burst.checked} checked`, burst.checked + stream.wrong - wrongBefore];
   }
   if (got200) {
-    return ['BROKEN', `burst of ${BURST}: a correct sign-in completed in ${gotMs}ms but 0/${burst.done} burst attempts were refused, so the burst did not load this machine`];
+    return ['BROKEN', `burst of ${size}: a correct sign-in completed in ${gotMs}ms but 0/${burst.done} burst attempts were refused, so the burst did not load this machine`];
   }
   if (starved) {
-    return ['DEFECT', `burst of ${BURST}: a correct sign-in was still pending after ${deadline}ms (the time of ${BURST_PASSWORDS} passwords) with 0/${burst.done} burst attempts refused`];
+    return ['DEFECT', `burst of ${size}: a correct sign-in was still pending after ${deadline}ms (the time of ${BURST_PASSWORDS} passwords) with 0/${burst.done} burst attempts refused`];
   }
-  return ['BROKEN', `burst of ${BURST}: inconclusive lastStatus=${lastStatus} refused=${burst.refused}/${burst.done}`];
+  return ['BROKEN', `burst of ${size}: inconclusive lastStatus=${lastStatus} refused=${burst.refused}/${burst.done}`];
 }
 
 const stream = { on: false, wrong: 0, other: 0 };
@@ -337,7 +341,7 @@ async function main() {
   let notTried = '';
   const [small] = await attempt(() => streamCase(CONNECTIONS_MIN, CUSTOMERS, 2, passwordMs));
   if (small === 'CLEAN') {
-    const [verdict, , takenIn] = await attempt(() => burstCase(passwordMs, idle));
+    const [verdict, , takenIn] = await attempt(() => burstCase(passwordMs, measured, idle));
     const connections = takenIn + CONNECTIONS_OVER;
     if (verdict === 'CLEAN' && timeLeft() < oneRunTakes(passwordMs)) notTried = '; no time left for the bigger stream';
     else if (verdict === 'CLEAN' && connections > CONNECTIONS_MIN) {

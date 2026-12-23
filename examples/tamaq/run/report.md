@@ -159,8 +159,8 @@ Evidence gate (fixed): **passed**, 46 of 46 proofs hold.
 ## F-039 · medium · A burst of sign-ins for different numbers makes everyone else's sign-in wait
 
 - Where: `src/auth.js:71`
-- What happens: Sign-ins for numbers without an account keep customers out. In a burst of 100 nothing is refused, and a customer with the right password is still waiting after 15 idle sign-in times.
-- Expected: A burst is partly refused, and during a steady stream that fills the places a customer with the right password who retries gets in within the time this machine needs to calculate 46 passwords (the proof first said 24 idle sign-in times, which is about the same on the laptop with 4 cores and was too little on other machines).
+- What happens: Sign-ins for numbers without an account keep customers out. In a burst of them, each for another number, nothing is refused, and a customer with the right password is still waiting after the time in which the machine calculates 30 passwords.
+- Expected: A burst is partly refused and the customer gets in. During a steady stream that fills the places, customers with the right password who retry get in within the time in which the machine calculates 46 passwords. That time is measured on the machine itself, with as many calculations at once as Node has threads; one password counts as at least 125 ms.
 - Basis: CWE-770; OWASP API4:2023
 - Found by: hunter-load; proved by: reproducer-1
 - Proof: `repro/F-039.mjs`

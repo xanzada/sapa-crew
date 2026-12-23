@@ -28,3 +28,10 @@ jobs:
           for (const r of results.filter((x) => ["F-011", "F-039"].includes(x.id)))
             for (const run of r.runs) console.log(`\n${r.id} on ${run.on}, ${run.ms} ms\n${run.tail}`);
           '
+      - name: The proof of F-039 also catches the first, bad fix
+        if: always()
+        shell: bash
+        env: { SAPA_APP: examples/tamaq/run/baseline-2 }
+        run: |
+          code=0; node examples/tamaq/run/repro/F-039.mjs || code=$?
+          echo "exit $code, expected 10"; test $code -eq 10
