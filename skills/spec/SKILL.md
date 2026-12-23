@@ -12,6 +12,6 @@ Read `${CLAUDE_PLUGIN_ROOT}/reference/orchestration.md` first. Reply in the lang
 3. `sapa:spec-critic` receives only the document. Do not summarise the conversation for it.
 4. The analyst answers every comment by number and edits the document. Repeat with a **new** critic until the verdict is "ready to build", at most three times.
 5. `sapa:test-designer` writes the test cases. Its questions are the last check of the text: whatever has no computable answer goes back to the analyst.
-6. `sapa trace --spec <doc> --tests <cases>` has to show no requirement without a test.
+6. `sapa trace --spec <doc> --tests <cases>` has to show no requirement without a test, or a written reason for each one it lists. It counts a number only inside a numbered test case (`TC-01`), not in a coverage table.
 7. `sapa:judge` on the document and the cases.
 8. Give the user the document, the open questions that only they can answer (with a recommendation for each) and nothing else. Never answer a business question on their behalf.

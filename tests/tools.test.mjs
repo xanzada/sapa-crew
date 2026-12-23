@@ -45,6 +45,18 @@ test('trace finds untested and invented requirements', () => {
   assert.deepEqual([r.uncovered, r.unknown], [['REQ-02'], ['REQ-010']]);
 });
 
+test('trace wants the requirements that the spec defines, not every number it mentions', () => {
+  const spec = 'Merged and no longer used: REQ-02.\n#### REQ-01. Price\nSee REQ-02.\n| **НФТ-03** | speed |\n- US-4: story\n';
+  const r = compare(spec, [{ file: 't.js', text: '// REQ-01 REQ-02 НФТ-03' }]);
+  assert.deepEqual([r.total, r.uncovered, r.unknown], [3, ['US-4'], ['REQ-02']]);
+});
+
+test('trace counts a requirement as tested only inside a test case', () => {
+  const doc = '# Cases\nREQ-01 REQ-02 REQ-03\n### TC-01. Price (REQ-01)\nSteps\n#### Data\nREQ-02\n## Not tested\n| REQ-03 | no answer yet |\n';
+  const r = compare('REQ-01 REQ-02 REQ-03', [{ file: 'cases.md', text: doc }]);
+  assert.deepEqual(r.uncovered, ['REQ-03']);
+});
+
 test('mutants skip strings and comments and change exactly one place', () => {
   const src = "// a === b\nconst s = 'x === y';\nif (a === b && c < d) return true;\n";
   const m = mutants(src, 'a.js');
