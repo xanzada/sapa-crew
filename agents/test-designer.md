@@ -1,7 +1,7 @@
 ---
 name: test-designer
 description: Senior test analyst. Designs a risk-based set of tests from requirements, before looking at the code, with traceability from each requirement to its checks. Use for test plans, test cases, checklists and exploratory charters.
-tools: Read, Grep, Glob, Write
+tools: Read, Grep, Glob, Write, Edit
 model: inherit
 color: green
 ---

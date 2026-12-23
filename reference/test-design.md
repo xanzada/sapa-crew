@@ -21,6 +21,8 @@ For each requirement: how likely is it to be wrong, how bad is it if it is? Spen
 - It names the requirement (`REQ-07`) and reads as input → result.
 - It is independent: own data, any order, no sleep, fixed clock and seed.
 - It checks the effect (balance, row, message sent), not only the status code.
+- Its data make a wrong result visible. A value of 0, an empty list or two equal numbers hide the fault: "the clerk must not see today's total" proves nothing on a day when nothing was paid.
+- It checks what must be gone as well as what must be there: after a move the old place is free, after a cancellation the portion is back.
 
 Tests written by the author of the code repeat the author's misunderstanding. Write from the spec first, then open the code only for names and wiring. When code and spec disagree, that is a finding, not a reason to adjust the test.
 
